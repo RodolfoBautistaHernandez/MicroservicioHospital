@@ -1,6 +1,7 @@
 package com.rodolfo.medicos.services;
 
 
+import com.rodolfo.commons.clients.CitaClient;
 import com.rodolfo.commons.dto.MedicoResponse;
 import com.rodolfo.commons.dto.MedicosRequest;
 import com.rodolfo.commons.enums.DisponibilidadMedico;
@@ -27,6 +28,7 @@ public class MedicoServiceImpl implements  MedicoService{
 
 	private final MedicoRepository medicoRepository;
     private final MedicoMapper medicoMapper;
+    private final CitaClient citaClient;
 
     @Override
     public List<MedicoResponse> listar() {
@@ -35,7 +37,7 @@ public class MedicoServiceImpl implements  MedicoService{
 
     @Override
     public MedicoResponse obtenerPorId(Long id) {
-    	validarEstadoPorId(EstadoRegistro.ACTIVO, id);
+    	//validarEstadoPorId(EstadoRegistro.ACTIVO, id);
         return medicoMapper.entidadResponse(obtenerMedicoActivoOException (id));
         
     }
@@ -43,6 +45,17 @@ public class MedicoServiceImpl implements  MedicoService{
     @Override
     public MedicoResponse obtenerMedicoPorIdSinEstado(Long id) {
     	return medicoMapper.entidadResponse(obtenerMedicoActivoOException(id));
+    }
+    
+    @Override
+    public MedicoResponse medicoDisponible(Long idMedico) {
+        Medico medico = obtenerMedicoActivoOException(idMedico);
+        
+        if (medico.getDisponibilidad() != DisponibilidadMedico.DISPONIBLE) {
+            throw new IllegalStateException("El médico no está disponible");
+        }
+        
+        return medicoMapper.entidadResponse(medico);
     }
 
     @Override
@@ -70,7 +83,10 @@ public class MedicoServiceImpl implements  MedicoService{
     public MedicoResponse actualizar(MedicosRequest request, Long id) {
         Medico medico = obtenerMedicoActivoOException(id);
 
+        medicoTieneCitasAsignadas(id);
+        
         validarActualizarUnicos(request, EstadoRegistro.ACTIVO,id);
+        
         medico.actualizar(
                 request.nombre(),
                 request.apellidoPaterno(),
@@ -89,13 +105,17 @@ public class MedicoServiceImpl implements  MedicoService{
 
     @Override
     public void eliminar(Long id) {
+    	log.info("Eliminando Médico con id {} )" + id);
         Medico medico = obtenerMedicoActivoOException(id);
+        
+        medicoTieneCitasAsignadas(id);
         medico.eliminar();
         
         log.info("Médico con id {} ha sido eliminado)" + id);
         
         
     }
+    
     public void actualizarDisponibilidadMedico(Long idMedico, Long idDsiponibilidad) {
     	Medico medico = obtenerMedicoActivoOException(idMedico);
     	
@@ -109,7 +129,8 @@ public class MedicoServiceImpl implements  MedicoService{
     	
     	medico.setDisponibilidad(nuevaDisponibilidad);
     	
-    	log.info("Disponibilidad del médico con id {} cambio de {} a {} ", idMedico, anteriorDisponibilidad, nuevaDisponibilidad);
+    	log.info("Disponibilidad del médico con id {} cambio de {} a {} ", idMedico, anteriorDisponibilidad, 
+    			nuevaDisponibilidad);
     	
     	
     }
@@ -131,11 +152,11 @@ public class MedicoServiceImpl implements  MedicoService{
                 .toList();
     }
 
-    private void validarEstadoPorId(EstadoRegistro estados, Long id) {
+    /*private void validarEstadoPorId(EstadoRegistro estados, Long id) {
         log.info("validando estado por id...");
         if (!medicoRepository.existsByEstadoRegistroAndId(estados, id))
             throw new IllegalArgumentException("El medico no se encuetra activo con el id: " + id);
-    }
+    }*/
 
     private void validarEmailPorEstado(String email, EstadoRegistro estados) {
         log.info("validando email por estado...");
@@ -167,7 +188,13 @@ public class MedicoServiceImpl implements  MedicoService{
         	throw new IllegalArgumentException("Ya existe un medico con la cedula profesional: " + request.telefono());
         
     }
+ 
+    private void medicoTieneCitasAsignadas(Long id) {
+    	citaClient.medicoTieneCitasAsignadas(id);
+    }
 
+	
+	
 
 
 }

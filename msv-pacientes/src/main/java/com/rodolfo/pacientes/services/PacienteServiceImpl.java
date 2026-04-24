@@ -2,6 +2,8 @@ package com.rodolfo.pacientes.services;
 
 
 
+import com.rodolfo.commons.clients.CitaClient;
+import com.rodolfo.commons.clients.PacienteClient;
 import com.rodolfo.commons.dto.PacienteRequest;
 import com.rodolfo.commons.dto.PacienteResponse;
 import com.rodolfo.commons.enums.EstadoRegistro;
@@ -25,13 +27,15 @@ public class PacienteServiceImpl implements PacienteService{
     private final PacienteRepository pacienteRepository;
 
     private final PacienteMapper pacienteMapper;
+    private final CitaClient citaClient;
+    
 
     @Override
+    @Transactional(readOnly = true)
     public List<PacienteResponse> listar() {
-        return pacienteRepository.findByEstadoRegistro(EstadoRegistro.ACTIVO)
-                .stream()
-                .map(pacienteMapper::entidadResponse)
-                .toList();
+    	log.info("Listado de todos los pacientes activos solicitado");
+		return pacienteRepository.findByEstadoRegistro(EstadoRegistro.ACTIVO).stream()
+				.map(pacienteMapper::entidadResponse).toList();
     }
 
     @Override
@@ -73,6 +77,8 @@ public class PacienteServiceImpl implements PacienteService{
     @Override
     public PacienteResponse actualizar(PacienteRequest request, Long id) {
     	 Paciente paciente = obtenerPacienteActivoOException(id);
+    	 
+    	 pacienteTieneCitasAsignadas(id);
     	
     	log.info("Actualizando paciente : {} ", paciente.getNombre());
     	
@@ -106,12 +112,13 @@ public class PacienteServiceImpl implements PacienteService{
     public void eliminar(Long id) {
 
         Paciente paciente = obtenerPacienteActivoOException(id);
-
-        if (paciente.getEstadoRegistro() == EstadoRegistro.ELIMINADO){
-            throw new IllegalStateException("El paciente ya esta eliminado");
-        }
+        
+        log.info("Eliminando Paciente con id {} elimidado", id);
+        
+        pacienteTieneCitasAsignadas(id);
+        
         paciente.setEstadoRegistro(EstadoRegistro.ELIMINADO);
-        pacienteRepository.delete(paciente);
+        
         log.info("Paciente con id {} elimidado", id);
 
     }
@@ -175,5 +182,10 @@ public class PacienteServiceImpl implements PacienteService{
         }
         
     }
+    
+    private void pacienteTieneCitasAsignadas(Long id) {
+    	citaClient.pacienteTieneCitasAsignadas(id);
+    }
+    
 	
 }
